@@ -108,7 +108,9 @@ final class AppContainer: ObservableObject {
         self.keychain        = keychain
         self.biometricKeychain = biometricKeychain
         self.vaultStore      = vault
-        self.faviconLoader   = FaviconLoader()
+        self.faviconLoader   = FaviconLoader(iconsBase: { [api] in
+            await api.baseURL?.appendingPathComponent("icons")
+        })
         self.vaultKeyCache   = keyCache
         self.orgKeyCache     = orgKeyCache
         self.authRepository  = auth

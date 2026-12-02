@@ -3,11 +3,10 @@ import os.log
 
 // MARK: - FaviconLoader
 
-/// Loads favicon images from the Bitwarden icon service.
+/// Loads favicon images from the icon service of the server the user logged in to.
 ///
-/// URL format: `{ICONS_BASE}/{domain}/icon.png`
-/// Default icons base: `https://icons.bitwarden.net`
-/// Override via `ServerEnvironment.overrides.icons`.
+/// URL format: `{ICONS_BASE}/{domain}/icon.png`, where `{ICONS_BASE}` is `{server}/icons`.
+/// Vaultwarden serves favicons at that path. Before login, no request is made.
 ///
 /// Caching: `URLCache` provides HTTP-level caching (`returnCacheDataElseLoad`).
 /// In-memory `NSCache<NSString, NSImage>` provides session-level deduplication.
@@ -19,7 +18,7 @@ actor FaviconLoader {
     // MARK: - Dependencies
 
     private let session:  URLSession
-    private let iconsBase: URL
+    private let iconsBase: @Sendable () async -> URL?
     private let logger = Logger(subsystem: "com.prizm", category: "FaviconLoader")
 
     // MARK: - In-memory cache
@@ -29,11 +28,10 @@ actor FaviconLoader {
     // MARK: - Init
 
     /// - Parameters:
-    ///   - iconsBase: Override for the icons service base URL.
-    ///                Defaults to `https://icons.bitwarden.net`.
+    ///   - iconsBase: Returns the icons service base URL, or nil when no server is set.
     ///   - session:   `URLSession` to use; defaults to a shared cache-enabled session.
     init(
-        iconsBase: URL = URL(string: "https://icons.bitwarden.net")!,
+        iconsBase: @escaping @Sendable () async -> URL?,
         session: URLSession = .shared
     ) {
         self.iconsBase = iconsBase
@@ -51,7 +49,10 @@ actor FaviconLoader {
             return cached
         }
 
-        let url = iconsBase
+        guard let base = await iconsBase() else {
+            return nil
+        }
+        let url = base
             .appendingPathComponent(domain)
             .appendingPathComponent("icon.png")
 
